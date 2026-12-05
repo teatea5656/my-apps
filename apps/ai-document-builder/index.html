@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f4f6f8">
+<title>AI成果物作成アシスタント</title>
+<style>
+:root{font-family:system-ui,-apple-system,"Yu Gothic",Meiryo,sans-serif;color:#1d2935;background:#f3f5f7;--blue:#245da8;--line:#d8e0e8;--muted:#647282;--soft:#edf3f9}
+*{box-sizing:border-box}body{margin:0}button,input,select,textarea{font:inherit}button{cursor:pointer}
+.app{max-width:980px;margin:0 auto;padding:22px 16px 48px}
+header{margin-bottom:18px}h1{font-size:1.65rem;margin:0 0 6px;letter-spacing:.01em}.lead{margin:0;color:var(--muted);line-height:1.65}
+.panel{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;margin:14px 0;box-shadow:0 3px 12px #17212b08}
+h2{font-size:1.08rem;margin:0 0 14px}h3{font-size:.96rem;margin:0 0 10px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.field{min-width:0}.field.full{grid-column:1/-1}
+label,.label{display:block;font-size:.88rem;font-weight:700;margin:0 0 6px}
+input[type=text],input[type=number],select,textarea{width:100%;border:1px solid #b9c5d1;border-radius:9px;padding:10px 11px;background:#fff;color:#1d2935;min-height:42px}
+textarea{min-height:88px;resize:vertical;line-height:1.55}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:3px solid #a8cff7;outline-offset:2px}
+.hint{font-size:.81rem;color:var(--muted);line-height:1.55;margin:6px 0 0}
+.choices{display:flex;flex-wrap:wrap;gap:8px}.choice{display:inline-flex;align-items:center;gap:7px;padding:8px 11px;border:1px solid var(--line);border-radius:9px;background:#fff;font-size:.88rem;font-weight:550}.choice:has(input:checked){border-color:#6d9dd1;background:#f0f6fc}.choice input{accent-color:var(--blue)}
+.actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:14px}.btn{border:1px solid transparent;border-radius:9px;padding:10px 15px;font-weight:700}.primary{background:var(--blue);color:white}.secondary{background:#eaf0f5;color:#263442;border-color:#dce4eb}.quiet{background:#fff;color:#33465a;border-color:var(--line)}
+.status{font-size:.85rem;color:#27603e;min-height:1.4em;margin-top:9px}
+.steps{display:flex;gap:7px;flex-wrap:wrap;margin:0 0 14px}.step{font-size:.78rem;border:1px solid var(--line);padding:5px 9px;border-radius:20px;color:var(--muted)}.step.active{background:#eaf2fb;border-color:#9bb9dc;color:#174b83;font-weight:700}
+.attachment{border:1px dashed #9eafbf;border-radius:11px;padding:14px;background:#fafcfe}.attachment input{max-width:100%}.file-list{margin:10px 0 0;padding-left:20px;font-size:.85rem}.file-list li{margin:5px 0;overflow-wrap:anywhere}
+.question{border:1px solid var(--line);border-radius:10px;padding:12px;margin:9px 0}.question p{font-weight:700;font-size:.88rem;margin:0 0 8px}.question small{display:block;color:var(--muted);margin-top:6px}
+.checklist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.check{display:flex;align-items:flex-start;gap:8px;padding:9px;border:1px solid var(--line);border-radius:9px;font-size:.85rem;line-height:1.45}.check input{margin-top:3px;accent-color:var(--blue)}
+.output{white-space:pre-wrap;overflow-wrap:anywhere;background:#f7f9fb;border:1px solid var(--line);border-radius:10px;padding:14px;max-height:420px;overflow:auto;font-size:.84rem;line-height:1.6}
+.badge{display:inline-block;background:#eef2f6;border-radius:6px;padding:3px 7px;font-size:.75rem;color:#526273;margin-left:5px}
+.hidden{display:none!important}
+footer{font-size:.78rem;color:var(--muted);line-height:1.6;margin:18px 2px}
+@media(max-width:620px){.app{padding:16px 11px 34px}.grid,.checklist{grid-template-columns:1fr}.panel{padding:14px}.field.full{grid-column:auto}h1{font-size:1.4rem}}
+</style>
+</head>
+<body>
+<main class="app">
+<header>
+<h1>AI成果物作成アシスタント</h1>
+<p class="lead">選択と簡単な入力から、ChatGPT・Gemini・Claudeに渡す作成指示書を組み立てます。要件の抜けを確認し、添付資料と検査項目もまとめられます。</p>
+</header>
+
+<div class="steps"><span class="step active">1. 基本設定</span><span class="step">2. 詳細・資料</span><span class="step">3. 確認・出力</span></div>
+
+<section class="panel">
+<h2>1. 作成するもの</h2>
+<div class="grid">
+<div class="field">
+<label for="kind">成果物の種類</label>
+<select id="kind">
+<option value="Excelブック（.xlsx）">Excel</option><option value="PowerPoint資料（.pptx）">PowerPoint</option><option value="Word文書（.docx）">Word</option><option value="PDF">PDF</option><option value="その他・相談">その他</option>
+</select>
+</div>
+<div class="field">
+<label for="purpose">主な目的</label>
+<select id="purpose">
+<option>業務管理・記録</option><option>集計・分析</option><option>報告・説明</option><option>教育・マニュアル</option><option>プレゼン・提案</option><option>企画・アイデア整理</option><option>個人利用</option>
+</select>
+</div>
+<div class="field">
+<label for="audience">主な利用者・読者</label>
+<select id="audience">
+<option>自分・担当者</option><option>部署内の複数人</option><option>管理職・経営層</option><option>社外・顧客</option><option>初心者・未経験者</option><option>子供・家族</option>
+</select>
+</div>
+<div class="field">
+<label for="quality">完成水準</label>
+<select id="quality">
+<option>たたき台・試作品</option><option selected>実務でそのまま使える完成品</option><option>高品質・対外提出レベル</option>
+</select>
+</div>
+<div class="field">
+<label for="design">デザイン・使いやすさ</label>
+<select id="design">
+<option>シンプル・視認性重視</option><option>ビジネス・フォーマル</option><option>見栄え・デザイン重視</option><option>操作性・効率重視</option><option>既存資料のデザインに合わせる</option>
+</select>
+</div>
+<div class="field">
+<label for="environment">使用環境・バージョン</label>
+<select id="environment">
+<option>指定なし・提案してほしい</option><option>Excel 2021</option><option>Microsoft 365</option><option>Word / PowerPoint 2021</option><option>Google Workspace</option><option>Windows PC</option><option>スマートフォン中心</option>
+</select>
+</div>
+<div class="field full">
+<label>特に重視すること（複数選択可）</label>
+<div class="choices" id="priorities">
+<label class="choice"><input type="checkbox" value="編集・修正しやすい" checked>編集・修正しやすい</label>
+<label class="choice"><input type="checkbox" value="入力ミス防止" checked>入力ミス防止</label>
+<label class="choice"><input type="checkbox" value="自動計算・集計">自動計算・集計</label>
+<label class="choice"><input type="checkbox" value="グラフ・可視化">グラフ・可視化</label>
+<label class="choice"><input type="checkbox" value="入力画面・操作性">入力画面・操作性</label>
+<label class="choice"><input type="checkbox" value="印刷に最適化">印刷に最適化</label>
+<label class="choice"><input type="checkbox" value="将来の拡張性">将来の拡張性</label>
+<label class="choice"><input type="checkbox" value="完成後の動作検証" checked>完成後の動作検証</label>
+</div>
+</div>
+<div class="field full">
+<label for="brief">作りたいもの・実現したいこと</label>
+<textarea id="brief" placeholder="例：製造記録を日別に集計するExcelを作りたい。入力は現場担当者が行い、月ごとの集計表を自動で作成したい。"></textarea>
+<p class="hint">文章がまとまっていなくても大丈夫です。箇条書きや思いついたことだけでも入力できます。</p>
+</div>
+</div>
+</section>
+
+<section class="panel">
+<h2>2. 詳細条件と参考資料</h2>
+<div class="grid">
+<div class="field">
+<label for="constraints">制約・禁止事項</label>
+<textarea id="constraints" placeholder="例：マクロは使わない。社外クラウドにデータを送らない。既存の書式を変更しない。"></textarea>
+</div>
+<div class="field">
+<label for="format">出力・レイアウト条件</label>
+<textarea id="format" placeholder="例：A4横向き、10ページ以内。Excelは入力欄と集計欄を分ける。"></textarea>
+</div>
+<div class="field full">
+<label for="sample">参考にしてほしいもの・既存資料の説明</label>
+<textarea id="sample" placeholder="例：現在使っているExcelをベースに改善したい。添付したファイルの列構成や色分けを参考にする。"></textarea>
+</div>
+<div class="field full">
+<label>参考ファイルを選択</label>
+<div class="attachment">
+<input type="file" id="files" multiple>
+<p class="hint">Excel・Word・PowerPoint・PDF・画像・CSV・テキストなどを選べます。ファイルはこの画面内で一覧化するだけで、外部へアップロードされません。選んだ元ファイルは、指示書を貼り付けるAIのチャットにも別途添付してください。</p>
+<ul class="file-list" id="fileList"><li>まだファイルは選択されていません</li></ul>
+</div>
+</div>
+</div>
+</section>
+
+<section class="panel">
+<h2>3. 要件の追加確認</h2>
+<p class="hint">成果物の種類や入力内容から、決めておくと失敗しにくい項目を表示します。分かる範囲で回答してください。未定のままでも進められます。</p>
+<div id="questions"></div>
+<div class="actions"><button class="secondary" id="refreshQuestions" type="button">確認項目を更新</button></div>
+</section>
+
+<section class="panel">
+<h2>4. 完成後の検査チェックリスト</h2>
+<p class="hint">成果物の種類に合わせて検査項目を自動で組み立てます。指示書に含める項目を選択できます。</p>
+<div class="checklist" id="checklist"></div>
+</section>
+
+<section class="panel">
+<h2>5. AIに渡す指示書</h2>
+<p class="hint">内容を確認して、コピーまたはテキストファイルとして保存してください。元ファイルを使う場合は、AIのチャットにも添付してください。</p>
+<div class="output" id="preview">基本設定を入力すると、ここに指示書が表示されます。</div>
+<div class="actions">
+<button class="primary" id="copy" type="button">指示書をコピー</button>
+<button class="secondary" id="download" type="button">TXTで保存</button>
+<button class="quiet" id="reset" type="button">入力をリセット</button>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+</section>
+
+<footer>このツールはブラウザー内で動作します。選択したファイルの内容を自動解析したり、ChatGPT・Gemini・Claudeへ自動送信したりはしません。機密情報や個人情報を含む資料は、利用するAIサービスと組織のルールを確認してから添付してください。</footer>
+</main>
+<script>
+(function(){
+"use strict";
+const $=id=>document.getElementById(id);
+const kind=$("kind"),questions=$("questions"),checklist=$("checklist"),preview=$("preview"),status=$("status");
+let chosenFiles=[];
+const questionBank={
+"Excelブック（.xlsx）":[
+["データの入力方法は？",["手入力","既存ファイルから取り込み","CSVから取り込み","複数の方法を併用","未定"],"入力する人や手順を決めると、画面設計が安定します。"],
+["主なデータ量・更新頻度は？",["毎日少量","毎日大量","月次・週次","数千〜数万行","未定"],"データ量によって数式・テーブル・Power Query等の選択が変わります。"],
+["集計・計算ルールは決まっている？",["決まっている","一部決まっている","AIに整理してほしい","未定"],"集計条件や例外処理が重要です。"],
+["マクロ・外部接続の利用は？",["VBA可","Power Query可","関数のみ","外部接続不可","未定"],"使用環境で利用できる機能を明確にします。"],
+["印刷・共有の必要は？",["画面利用のみ","印刷する","複数人で共有","両方"],"印刷範囲や同時編集の考慮に関わります。"]
+],
+"PowerPoint資料（.pptx）":[
+["発表・説明の時間は？",["5分以内","5〜10分","10〜20分","20〜30分","配布資料なので時間なし","未定"],"スライド枚数と情報量の目安になります。"],
+["資料の主な使い方は？",["発表者が説明する","資料だけで読んでもらう","発表と配布の両方"],"スライド内の説明量が変わります。"],
+["必要なスライド枚数は？",["5枚以内","6〜10枚","11〜20枚","20枚以上","AIに提案してほしい"],"内容に応じて最適な枚数を設計できます。"],
+["図表・写真の扱いは？",["図解・グラフを多用","写真を多用","文章中心","内容に応じて提案"],"視覚表現の方針を揃えます。"]
+],
+"Word文書（.docx）":[
+["文書の種類は？",["報告書","手順書・マニュアル","社内通知・案内","提案書","議事録","その他・未定"],"文書の構成や見出しを決めやすくなります。"],
+["文体は？",["です・ます調","である調","規程・標準書の文体","既存文書に合わせる","AIに提案してほしい"],"文章全体の統一に関わります。"],
+["分量・ページ数は？",["1〜2ページ","3〜5ページ","6〜10ページ","制限なし","未定"],"必要な情報量を調整します。"],
+["目次・図表・ページ番号は？",["必要","不要","内容に応じて判断"],"文書の構造と体裁を決めます。"]
+],
+"PDF":[
+["PDFの用途は？",["印刷・配布","画面閲覧","入力フォーム","既存資料の整理・変換","未定"],"ページ構成や文字サイズが変わります。"],
+["元になるデータは？",["新規作成","Wordから作成","Excelから作成","既存PDFを編集・整理","未定"],"作成方法や編集可能性を確認します。"]
+],
+"その他・相談":[
+["最終的に何ができれば成功？",["情報を整理できる","作業を自動化できる","人に説明できる","記録・管理できる","未定"],"完成条件を具体化します。"]
+]
+};
+const checks={
+"Excelブック（.xlsx）":["数式・集計結果をサンプルデータで照合","空欄・重複・異常値の扱いを確認","入力規則・エラー防止を確認","行追加・データ増加時の動作を確認","印刷範囲・改ページ・表示倍率を確認","参照切れ・外部リンクを確認","対象Excelバージョンで開けるか確認","操作手順が利用者に分かるか確認"],
+"PowerPoint資料（.pptx）":["ストーリー・論理展開に矛盾がないか","数値・グラフ・出典を照合","文字サイズ・コントラスト・視認性を確認","図形・画像・文字のはみ出しを確認","スライド間のデザイン・表記を統一","発表時間に対して情報量が適切か","発表者ノート・配布時の見え方を確認"],
+"Word文書（.docx）":["誤字脱字・表記ゆれを確認","章立て・見出し階層の整合性を確認","事実・数値・引用元を照合","表・図・ページ番号・目次を確認","余白・改ページ・印刷レイアウトを確認","編集可能な形式で保存されているか","文体・用語が文書全体で統一されているか"],
+"PDF":["全ページの表示・文字化けを確認","図表・画像の解像度と配置を確認","ページサイズ・余白・印刷状態を確認","リンク・フォーム等の機能を確認","元資料との内容一致を確認"],
+"その他・相談":["目的・完成条件を満たしているか","操作・利用手順が明確か","内容に矛盾や未確認事項がないか","実際の利用場面を想定して確認"]
+};
+function selectedPriorities(){return [...$("priorities").querySelectorAll("input:checked")].map(x=>x.value)}
+function makeQuestions(){
+ const bank=questionBank[kind.value]||questionBank["その他・相談"];
+ questions.innerHTML="";
+ bank.forEach((q,i)=>{
+  const wrap=document.createElement("div");wrap.className="question";
+  const p=document.createElement("p");p.textContent=(i+1)+". "+q[0];wrap.appendChild(p);
+  const sel=document.createElement("select");sel.dataset.question=String(i);
+  const first=document.createElement("option");first.value="";first.textContent="未定・AIに確認してほしい";sel.appendChild(first);
+  q[1].forEach(v=>{const o=document.createElement("option");o.value=v;o.textContent=v;sel.appendChild(o)});
+  wrap.appendChild(sel);
+  const small=document.createElement("small");small.textContent=q[2];wrap.appendChild(small);
+  questions.appendChild(wrap);
+ });
+ makeChecklist();updatePreview();
+}
+function makeChecklist(){
+ checklist.innerHTML="";
+ (checks[kind.value]||checks["その他・相談"]).forEach((item,i)=>{
+  const label=document.createElement("label");label.className="check";
+  const input=document.createElement("input");input.type="checkbox";input.checked=true;input.dataset.check=String(i);
+  const span=document.createElement("span");span.textContent=item;
+  label.append(input,span);checklist.appendChild(label);
+ });
+ updatePreview();
+}
+function answers(){
+ const bank=questionBank[kind.value]||questionBank["その他・相談"];
+ return [...questions.querySelectorAll("select")].map((s)=>({q:bank[Number(s.dataset.question)][0],a:s.value||"未定（AIから必要に応じて質問）"}));
+}
+function selectedChecks(){return [...checklist.querySelectorAll("input:checked")].map(x=>x.parentElement.querySelector("span").textContent)}
+function buildPrompt(){
+ const lines=[];
+ lines.push("あなたは、実務で使用する成果物を設計・作成・検証する専門家です。");
+ lines.push("");
+ lines.push("【作成する成果物】"+kind.value);
+ lines.push("【目的】"+$("purpose").value);
+ lines.push("【利用者・読者】"+$("audience").value);
+ lines.push("【完成水準】"+$("quality").value);
+ lines.push("【デザイン・使いやすさ】"+$("design").value);
+ lines.push("【使用環境】"+$("environment").value);
+ lines.push("【重視すること】"+(selectedPriorities().join("、")||"特になし"));
+ lines.push("");
+ lines.push("【実現したいこと・要望】");
+ lines.push($("brief").value.trim()||"未記入。作成前に目的を確認してください。");
+ lines.push("");
+ lines.push("【追加条件】");
+ lines.push("制約・禁止事項："+($("constraints").value.trim()||"特になし"));
+ lines.push("出力・レイアウト："+($("format").value.trim()||"内容に適した形式を提案"));
+ lines.push("参考資料について："+($("sample").value.trim()||"特になし"));
+ if(chosenFiles.length){
+  lines.push("参考ファイル（この指示書を貼り付けるAIチャットにも別途添付すること）：");
+  chosenFiles.forEach(f=>lines.push("- "+f.name+"（"+formatSize(f.size)+"、"+(f.type||"形式情報なし")+"）"));
+ }
+ lines.push("");
+ lines.push("【事前確認したい仕様】");
+ answers().forEach(a=>lines.push("- "+a.q+"："+a.a));
+ lines.push("");
+ lines.push("【作成の進め方】");
+ lines.push("1. 要件を整理し、矛盾・不足・曖昧な点を洗い出す。");
+ lines.push("2. 重要な不足がある場合は、作成前に優先順位を付けて質問する。質問は一度にまとめ、選択肢や短い回答で答えられる形にする。");
+ lines.push("3. 不明点を勝手に決めず、仮定が必要なら明示して確認する。");
+ lines.push("4. 作成前に構成・仕様・実装方針を提示する。");
+ lines.push("5. 合意した内容に基づいて成果物を作成する。");
+ lines.push("6. 完成後、下記チェックリストで実物を検証し、問題があれば修正する。");
+ lines.push("");
+ lines.push("【完成後の検査チェックリスト】");
+ selectedChecks().forEach(x=>lines.push("- [ ] "+x));
+ lines.push("");
+ lines.push("【品質上の注意】");
+ lines.push("- 事実・推測・仮定を区別し、根拠のない情報や数値を作らない。");
+ lines.push("- 数式・計算・参照・リンク・レイアウトを確認する。");
+ lines.push("- 指定されたソフト・バージョン・利用環境で使える方法を選ぶ。");
+ lines.push("- 後から編集・修正しやすい構造にする。");
+ lines.push("- 実際に検証できなかった項目は、検証済みとせず未確認と明記する。");
+ lines.push("- 納品時に、ファイルの使い方・仕様・注意点・未検証事項を簡潔に説明する。");
+ lines.push("");
+ lines.push("まず要件確認から始めてください。");
+ return lines.join("\n");
+}
+function formatSize(n){if(n<1024)return n+" B";if(n<1048576)return (n/1024).toFixed(1)+" KB";return (n/1048576).toFixed(1)+" MB"}
+function updatePreview(){preview.textContent=buildPrompt()}
+function setStatus(s){status.textContent=s}
+["kind","purpose","audience","quality","design","environment","brief","constraints","format","sample"].forEach(id=>$(id).addEventListener("input",()=>{if(id==="kind"){makeQuestions()}else updatePreview()}));
+$("priorities").addEventListener("change",updatePreview);
+questions.addEventListener("change",updatePreview);
+checklist.addEventListener("change",updatePreview);
+$("refreshQuestions").addEventListener("click",()=>{makeQuestions();setStatus("確認項目を更新しました。")});
+$("files").addEventListener("change",e=>{
+ chosenFiles=[...e.target.files];
+ const ul=$("fileList");ul.innerHTML="";
+ if(!chosenFiles.length){const li=document.createElement("li");li.textContent="まだファイルは選択されていません";ul.appendChild(li)}
+ chosenFiles.forEach(f=>{const li=document.createElement("li");li.textContent=f.name+" — "+formatSize(f.size);ul.appendChild(li)});
+ updatePreview();setStatus(chosenFiles.length+"件のファイルを一覧に追加しました。元ファイルはAIチャットにも添付してください。");
+});
+$("copy").addEventListener("click",async()=>{
+ const text=buildPrompt();
+ try{await navigator.clipboard.writeText(text);setStatus("指示書をコピーしました。AIのチャットに貼り付けてください。")}
+ catch(e){const ta=document.createElement("textarea");ta.value=text;document.body.appendChild(ta);ta.select();const ok=document.execCommand("copy");ta.remove();setStatus(ok?"指示書をコピーしました。":"コピーできませんでした。表示内容を選択してコピーしてください。")}
+});
+$("download").addEventListener("click",()=>{
+ const blob=new Blob(["\ufeff"+buildPrompt()],{type:"text/plain;charset=utf-8"});
+ const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="AI作成指示書.txt";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);setStatus("指示書をテキストファイルで保存しました。");
+});
+$("reset").addEventListener("click",()=>{
+ if(!confirm("入力内容をすべてリセットしますか？"))return;
+ $("kind").selectedIndex=0;$("purpose").selectedIndex=0;$("audience").selectedIndex=0;$("quality").selectedIndex=1;$("design").selectedIndex=0;$("environment").selectedIndex=0;
+ ["brief","constraints","format","sample"].forEach(id=>$(id).value="");
+ $("priorities").querySelectorAll("input").forEach((x,i)=>x.checked=[0,1,7].includes(i));
+ $("files").value="";chosenFiles=[];makeQuestions();
+ $("fileList").innerHTML="<li>まだファイルは選択されていません</li>";setStatus("入力をリセットしました。");
+});
+makeQuestions();
+})();
+</script>
+</body>
+</html>

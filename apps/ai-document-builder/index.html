@@ -29,7 +29,11 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:3px solid #
 .badge{display:inline-block;background:#eef2f6;border-radius:6px;padding:3px 7px;font-size:.75rem;color:#526273;margin-left:5px}
 .hidden{display:none!important}
 footer{font-size:.78rem;color:var(--muted);line-height:1.6;margin:18px 2px}
-@media(max-width:620px){.app{padding:16px 11px 34px}.grid,.checklist{grid-template-columns:1fr}.panel{padding:14px}.field.full{grid-column:auto}h1{font-size:1.4rem}}
+
+.modebar{display:flex;gap:10px;flex-wrap:wrap}.modebar label{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:11px 14px;margin:0;background:#fff}.modebar input{accent-color:var(--blue)}
+.edit-only{display:none}.edit-only.visible{display:block}
+.preview-wrap{border:1px solid var(--line);border-radius:10px;padding:10px;background:#fafcfe}.preview-image{display:block;max-width:100%;max-height:520px;margin:10px auto;cursor:crosshair;object-fit:contain}.preview-placeholder{padding:18px;text-align:center;color:var(--muted);font-size:.85rem}.mark-list{font-size:.84rem;margin:8px 0;padding-left:20px}.mark-list li{margin:4px 0}
+\n@media(max-width:620px){.app{padding:16px 11px 34px}.grid,.checklist{grid-template-columns:1fr}.panel{padding:14px}.field.full{grid-column:auto}h1{font-size:1.4rem}}
 </style>
 </head>
 <body>
@@ -160,6 +164,9 @@ footer{font-size:.78rem;color:var(--muted);line-height:1.6;margin:18px 2px}
 const $=id=>document.getElementById(id);
 const kind=$("kind"),questions=$("questions"),checklist=$("checklist"),preview=$("preview"),status=$("status");
 let chosenFiles=[];
+let workMode="new";
+let visualObjectUrl="";
+let visualMarks=[];
 const questionBank={
 "Excelブック（.xlsx）":[
 ["データの入力方法は？",["手入力","既存ファイルから取り込み","CSVから取り込み","複数の方法を併用","未定"],"入力する人や手順を決めると、画面設計が安定します。"],
@@ -195,6 +202,17 @@ const checks={
 "PDF":["全ページの表示・文字化けを確認","図表・画像の解像度と配置を確認","ページサイズ・余白・印刷状態を確認","リンク・フォーム等の機能を確認","元資料との内容一致を確認"],
 "その他・相談":["目的・完成条件を満たしているか","操作・利用手順が明確か","内容に矛盾や未確認事項がないか","実際の利用場面を想定して確認"]
 };
+function updateModeUI(){
+ const edit=workMode==="edit";
+ $("editPanel").classList.toggle("visible",edit);
+ const fileLabel=document.querySelector('label[for="files"]');
+ if(fileLabel) fileLabel.textContent=edit?"編集する元ファイルを選択":"参考ファイルを選択";
+ const fileHint=document.querySelector("#files").parentElement.querySelector(".hint");
+ if(fileHint) fileHint.textContent=edit
+  ?"編集対象のExcel・Word・PowerPoint・PDFなどを選択してください。ファイル内容はこの画面では解析しません。元ファイルは指示書を使うAIチャットにも添付してください。"
+  :"ファイルはこの画面内で一覧化するだけで、外部へアップロードされません。選んだ元ファイルは、指示書を貼り付けるAIのチャットにも別途添付してください。";
+ updatePreview();
+}
 function selectedPriorities(){return [...$("priorities").querySelectorAll("input:checked")].map(x=>x.value)}
 function makeQuestions(){
  const bank=questionBank[kind.value]||questionBank["その他・相談"];
@@ -277,8 +295,35 @@ function buildPrompt(){
 }
 function formatSize(n){if(n<1024)return n+" B";if(n<1048576)return (n/1024).toFixed(1)+" KB";return (n/1048576).toFixed(1)+" MB"}
 function updatePreview(){preview.textContent=buildPrompt()}
+function renderMarks(){
+ const list=$("markList");list.innerHTML="";
+ if(!visualMarks.length){const li=document.createElement("li");li.textContent="位置指定はまだありません";list.appendChild(li);return}
+ visualMarks.forEach((m,i)=>{const li=document.createElement("li");li.textContent=(i+1)+"：横 "+m.x+"%、縦 "+m.y+"%";list.appendChild(li)});
+}
+function clearVisualPreview(){
+ if(visualObjectUrl){URL.revokeObjectURL(visualObjectUrl);visualObjectUrl=""}
+ $("visualPreview").innerHTML="画像を選択すると、ここに表示されます。変更したい位置をタップしてください。";
+ visualMarks=[];renderMarks();updatePreview();
+}
 function setStatus(s){status.textContent=s}
 ["kind","purpose","audience","quality","design","environment","brief","constraints","format","sample"].forEach(id=>$(id).addEventListener("input",()=>{if(id==="kind"){makeQuestions()}else updatePreview()}));
+document.querySelectorAll('input[name="workMode"]').forEach(r=>r.addEventListener("change",()=>{workMode=r.value;updateModeUI()}));
+["editGoal","editLocation","editAction","editKeep","editResult","editFree"].forEach(id=>$(id).addEventListener("input",updatePreview));
+$("visualFile").addEventListener("change",e=>{
+ const file=e.target.files&&e.target.files[0];clearVisualPreview();
+ if(!file)return;
+ visualObjectUrl=URL.createObjectURL(file);
+ const img=document.createElement("img");img.className="preview-image";img.alt="編集箇所指定用スクリーンショット";img.src=visualObjectUrl;
+ img.addEventListener("click",ev=>{
+  const rect=img.getBoundingClientRect();
+  const x=Math.max(0,Math.min(100,Math.round((ev.clientX-rect.left)/rect.width*100)));
+  const y=Math.max(0,Math.min(100,Math.round((ev.clientY-rect.top)/rect.height*100)));
+  visualMarks.push({x,y});renderMarks();updatePreview();
+ });
+ $("visualPreview").innerHTML="";$("visualPreview").appendChild(img);
+ setStatus("画像を表示しました。変更したい箇所をタップしてください。");
+});
+$("clearMarks").addEventListener("click",()=>{visualMarks=[];renderMarks();updatePreview();setStatus("位置指定をクリアしました。")});
 $("priorities").addEventListener("change",updatePreview);
 questions.addEventListener("change",updatePreview);
 checklist.addEventListener("change",updatePreview);
@@ -304,7 +349,9 @@ $("reset").addEventListener("click",()=>{
  $("kind").selectedIndex=0;$("purpose").selectedIndex=0;$("audience").selectedIndex=0;$("quality").selectedIndex=1;$("design").selectedIndex=0;$("environment").selectedIndex=0;
  ["brief","constraints","format","sample"].forEach(id=>$(id).value="");
  $("priorities").querySelectorAll("input").forEach((x,i)=>x.checked=[0,1,7].includes(i));
- $("files").value="";chosenFiles=[];makeQuestions();
+ $("files").value="";chosenFiles=[];workMode="new";document.querySelector('input[name="workMode"][value="new"]').checked=true;
+ ["editGoal","editLocation","editAction","editKeep","editResult","editFree"].forEach(id=>$(id).value="");
+ $("visualFile").value="";clearVisualPreview();updateModeUI();makeQuestions();
  $("fileList").innerHTML="<li>まだファイルは選択されていません</li>";setStatus("入力をリセットしました。");
 });
 makeQuestions();

@@ -93,7 +93,7 @@ button:focus-visible,select:focus-visible { outline:3px solid #86bff0; outline-o
               <select id="op0"><option value="+">足し算 ＋</option><option value="-">引き算 −</option><option value="×">掛け算 ×</option><option value="÷">割り算 ÷</option></select>
             </div>
             <div class="field"><label for="vDigits0">縦の数字</label>
-              <select id="vDigits0"><option value="1">1桁（0～9）</option><option value="2" selected>2桁</option></select>
+              <select id="vDigits0"><option value="1">1桁（0～9）</option><option value="seq-up">1～10（順番）</option><option value="seq-down">10～1（逆順）</option><option value="2" selected>2桁</option></select>
             </div>
             <div class="field"><label for="vRange0">縦の2桁の範囲</label>
               <select id="vRange0"><option value="random">ランダム（10～99）</option><option value="10">10～19</option><option value="20">20～29</option><option value="30">30～39</option><option value="40">40～49</option><option value="50">50～59</option><option value="60">60～69</option><option value="70">70～79</option><option value="80">80～89</option><option value="90">90～99</option></select>
@@ -102,7 +102,7 @@ button:focus-visible,select:focus-visible { outline:3px solid #86bff0; outline-o
               <select id="vOrder0"><option value="random">ランダム</option><option value="asc">昇順</option><option value="desc">降順</option></select>
             </div>
             <div class="field"><label for="hDigits0">横の数字</label>
-              <select id="hDigits0"><option value="1" selected>1桁（0～9）</option><option value="2">2桁</option></select>
+              <select id="hDigits0"><option value="1" selected>1桁（0～9）</option><option value="seq-up">1～10（順番）</option><option value="seq-down">10～1（逆順）</option><option value="2">2桁</option></select>
             </div>
             <div class="field"><label for="hRange0">横の2桁の範囲</label>
               <select id="hRange0"><option value="random">ランダム（10～99）</option><option value="10">10～19</option><option value="20">20～29</option><option value="30">30～39</option><option value="40">40～49</option><option value="50">50～59</option><option value="60">60～69</option><option value="70">70～79</option><option value="80">80～89</option><option value="90">90～99</option></select>
@@ -174,7 +174,7 @@ button:focus-visible,select:focus-visible { outline:3px solid #86bff0; outline-o
         ・縦10個の数字同士、横10個の数字同士は重複しません。縦と横で同じ数字になるのは問題ありません。<br>
         ・引き算は「大きい数－小さい数」で計算し、答えは必ず0以上になります。<br>
         ・割り算は「縦の数字÷横の数字」です。割り切れない場合は余りも書きます。割る数が0のマスは「対象外」と表示します。<br>
-        ・ランダム配置では1桁は0～9をすべて1回ずつ使い、2桁は選択範囲から異なる10個を選びます。手動配置では0～99の範囲で入力した10個をその順番で使います。
+        ・1～10（順番）または10～1（逆順）を選ぶと、その順番で固定配置します。1桁は0～9を使い、2桁は選択範囲から異なる10個を選びます。手動配置では0～99の範囲で入力した10個をその順番で使います。
       </p>
     </div>
   </section>
@@ -203,6 +203,8 @@ function shuffle(items) {
   return a;
 }
 function getNumbers(digits, range, order) {
+  if (digits === "seq-up") return Array.from({length:10}, (_,i)=>i+1);
+  if (digits === "seq-down") return Array.from({length:10}, (_,i)=>10-i);
   let pool;
   if (digits === "1") pool = Array.from({length:10}, (_,i)=>i);
   else if (range === "random") pool = Array.from({length:90}, (_,i)=>i+10);
@@ -391,8 +393,12 @@ for (let i=0;i<2;i++) {
     const digits=document.getElementById(axis+"Digits"+i);
     const range=document.getElementById(axis+"Range"+i);
     const update=()=>{
-      range.disabled=digits.value==="1";
-      range.style.opacity=digits.value==="1"?".55":"1";
+      const fixedSequence = digits.value === "seq-up" || digits.value === "seq-down";
+      range.disabled=digits.value==="1" || fixedSequence;
+      range.style.opacity=range.disabled?".55":"1";
+      const order=document.getElementById(axis+"Order"+i);
+      order.disabled=fixedSequence;
+      order.style.opacity=fixedSequence?".55":"1";
     };
     digits.addEventListener("change",update);
     update();

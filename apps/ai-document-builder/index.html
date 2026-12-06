@@ -46,6 +46,14 @@ footer{font-size:.78rem;color:var(--muted);line-height:1.6;margin:18px 2px}
 <div class="steps"><span class="step active">1. 基本設定</span><span class="step">2. 詳細・資料</span><span class="step">3. 確認・出力</span></div>
 
 <section class="panel">
+<h2>作成方法</h2>
+<div class="modebar" role="radiogroup" aria-label="作成方法">
+<label><input type="radio" name="workMode" value="new" checked> 新しく作る</label>
+<label><input type="radio" name="workMode" value="edit"> 既存ファイルを編集する</label>
+</div>
+<p class="hint">編集する場合は元ファイルを添付し、変更箇所・変更内容・残したい部分を指定できます。</p>
+</section>
+<section class="panel">
 <h2>1. 作成するもの</h2>
 <div class="grid">
 <div class="field">
@@ -131,6 +139,25 @@ footer{font-size:.78rem;color:var(--muted);line-height:1.6;margin:18px 2px}
 </div>
 </section>
 
+<section class="panel edit-only" id="editPanel">
+<h2>既存ファイルの編集指定</h2>
+<p class="hint">元ファイルは上の「参考ファイル」に添付してください。構造情報・スクリーンショット上の位置・文章による指示を組み合わせられます。</p>
+<div class="grid">
+<div class="field full"><label for="editGoal">今回の編集目的</label><textarea id="editGoal" placeholder="例：毎月の集計作業を減らしたい。入力欄はそのままにして集計表を改善したい。"></textarea></div>
+<div class="field"><label for="editLocation">構造から編集箇所を指定</label><input id="editLocation" type="text" placeholder="例：売上シートのD列、3枚目のスライド、2章の手順"><p class="hint">Excel：シート名・セル範囲／PowerPoint：スライド番号／Word・PDF：ページ・見出し・段落など。</p></div>
+<div class="field"><label for="editAction">変更内容</label><textarea id="editAction" placeholder="例：この範囲の計算式を変更し、月別合計を自動表示したい。"></textarea></div>
+<div class="field full"><label for="editKeep">変更せずに残したい部分・守るルール</label><textarea id="editKeep" placeholder="例：シート名、既存データ、列の順番、会社指定の書式、他のスライドは変更しない。"></textarea></div>
+<div class="field full"><label for="editResult">編集後の完成イメージ・受け入れ条件</label><textarea id="editResult" placeholder="例：入力方法は変えず、集計結果が自動更新される。変更箇所と理由も説明する。"></textarea></div>
+<div class="field full"><label>画面上で編集箇所を指定（画像・スクリーンショット）</label>
+<div class="preview-wrap"><input type="file" id="visualFile" accept="image/*">
+<p class="hint">元ファイルの画面をスクリーンショットにして選択してください。画像上をタップすると位置を記録します。Officeファイル自体をこの画面で直接開く機能ではありません。</p>
+<div id="visualPreview" class="preview-placeholder">画像を選択すると、ここに表示されます。変更したい位置をタップしてください。</div>
+<ol id="markList" class="mark-list"><li>位置指定はまだありません</li></ol>
+<div class="actions"><button class="quiet" id="clearMarks" type="button">位置指定をクリア</button></div></div>
+</div>
+<div class="field full"><label for="editFree">その他の編集指示</label><textarea id="editFree" placeholder="例：全体の雰囲気は維持しつつ、初心者にも分かる表現にする。変更前後が分かるように説明する。"></textarea></div>
+</div>
+</section>
 <section class="panel">
 <h2>3. 要件の追加確認</h2>
 <p class="hint">成果物の種類や入力内容から、決めておくと失敗しにくい項目を表示します。分かる範囲で回答してください。未定のままでも進められます。</p>
@@ -247,6 +274,26 @@ function selectedChecks(){return [...checklist.querySelectorAll("input:checked")
 function buildPrompt(){
  const lines=[];
  lines.push("あなたは、実務で使用する成果物を設計・作成・検証する専門家です。");
+ lines.push("【作業モード】"+(workMode==="edit"?"既存ファイルの編集・改善":"新規作成"));
+ if(workMode==="edit"){
+  lines.push("【編集時の基本方針】");
+  lines.push("- 添付された元ファイルを最初に確認し、構造・既存仕様・書式・データを把握する。");
+  lines.push("- 指定箇所を中心に編集し、指定されていない部分は原則として変更しない。");
+  lines.push("- 編集前に変更対象・変更内容・影響範囲・保持する部分を整理して提示する。");
+  lines.push("- 元ファイルを上書きせず、別名の編集済みファイルとして納品する。");
+  lines.push("- 変更前後の差分、変更理由、未対応事項を説明する。");
+  lines.push("- 読み取れない場合は推測で編集せず、必要な情報やPDF・画像化などの代替資料を依頼する。");
+  lines.push("");
+  lines.push("【編集指定】");
+  lines.push("編集目的："+($("editGoal").value.trim()||"添付ファイルを確認して目的を質問する"));
+  lines.push("構造上の場所："+($("editLocation").value.trim()||"未指定。ファイル構造を確認して候補を提示する"));
+  lines.push("変更内容："+($("editAction").value.trim()||"未指定。編集前に確認する"));
+  lines.push("変更せずに残す部分："+($("editKeep").value.trim()||"既存のデータ・構造・書式を可能な限り保持する"));
+  lines.push("完成イメージ："+($("editResult").value.trim()||"編集前に確認する"));
+  if(visualMarks.length){lines.push("スクリーンショット上の位置指定（相対座標）：");visualMarks.forEach((m,i)=>lines.push("- "+(i+1)+"：横 "+m.x+"%、縦 "+m.y+"%"));lines.push("添付スクリーンショットと照合して対象箇所を確認すること。");}
+  lines.push("その他の編集指示："+($("editFree").value.trim()||"特になし"));
+  lines.push("");
+ }
  lines.push("");
  lines.push("【作成する成果物】"+kind.value);
  lines.push("【目的】"+$("purpose").value);
@@ -355,6 +402,7 @@ $("reset").addEventListener("click",()=>{
  $("fileList").innerHTML="<li>まだファイルは選択されていません</li>";setStatus("入力をリセットしました。");
 });
 makeQuestions();
+updateModeUI();
 })();
 </script>
 </body>

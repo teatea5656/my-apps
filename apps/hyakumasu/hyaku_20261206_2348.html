@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>百マス計算プリントメーカー</title>
+<style>
+:root { color-scheme: light; --ink:#17212b; --line:#59636e; --soft:#edf2f6; --accent:#1769aa; }
+* { box-sizing:border-box; }
+body { margin:0; background:#f2f4f7; color:var(--ink); font-family:system-ui,-apple-system,"Yu Gothic",Meiryo,sans-serif; }
+main { max-width:1100px; margin:24px auto; padding:0 16px 36px; }
+h1 { font-size:1.55rem; margin:0 0 6px; }
+.lead { color:#52606d; margin:0 0 20px; }
+.panel { background:white; border:1px solid #d8dee5; border-radius:12px; padding:16px; margin:14px 0; box-shadow:0 2px 8px #17212b0a; }
+.panel h2 { font-size:1.1rem; margin:0 0 12px; }
+.settings-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+.problem-settings { border:1px solid #dce2e8; border-radius:10px; padding:14px; min-width:0; }
+.problem-settings h3 { margin:0 0 12px; font-size:1rem; }
+.fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px 12px; }
+.field.full { grid-column:1 / -1; }
+.manual-editor { display:none; grid-column:1 / -1; border-top:1px solid #dce2e8; padding-top:12px; margin-top:2px; }
+.manual-editor.active { display:block; }
+.manual-axis { margin:0 0 12px; }
+.manual-axis:last-child { margin-bottom:0; }
+.manual-axis-title { font-size:.85rem; font-weight:700; margin:0 0 6px; }
+.number-inputs { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px; }
+.number-entry { min-width:0; display:flex; align-items:center; gap:5px; padding:5px; background:#f4f7fa; border:1px solid #dce3ea; border-radius:9px; }
+.number-entry label { flex:0 0 1.5em; text-align:center; font-size:.78rem; font-weight:750; color:#52606d; }
+.number-inputs input { width:100%; min-width:0; height:46px; padding:5px 3px; border:1.5px solid #9aa9b8; border-radius:7px; background:#fff; text-align:center; font:inherit; font-size:1.15rem; font-weight:700; }
+.number-inputs input:focus { outline:3px solid #86bff0; outline-offset:1px; border-color:#1769aa; }
+.number-inputs input.invalid-input { border-color:#dc2626; background:#fff1f2; }
+.manual-help { margin:8px 0 0; font-size:.82rem; line-height:1.5; color:#52606d; }
+@media(max-width:480px) { .number-inputs { gap:6px; } .number-entry { padding:3px; gap:2px; } .number-entry label { flex-basis:1.25em; font-size:.7rem; } .number-inputs input { height:48px; font-size:1.1rem; } }
+.field label { display:block; font-size:.85rem; font-weight:650; margin:0 0 5px; }
+select { width:100%; min-height:40px; padding:7px 9px; border:1px solid #b8c2cc; border-radius:7px; background:#fff; color:var(--ink); font:inherit; }
+.actions { display:flex; gap:10px; flex-wrap:wrap; margin-top:15px; }
+button { border:0; border-radius:8px; padding:11px 18px; font:inherit; font-weight:700; cursor:pointer; }
+.primary { background:var(--accent); color:#fff; }
+.secondary { background:#e8edf2; color:#17212b; }
+button:focus-visible,select:focus-visible { outline:3px solid #86bff0; outline-offset:2px; }
+.note { font-size:.84rem; line-height:1.6; color:#52606d; margin:12px 0 0; }
+.status { min-height:1.4em; font-size:.9rem; margin-top:10px; color:#9a3412; }
+.preview-wrap { overflow-x:auto; }
+#paper { display:grid; grid-template-columns:1fr; gap:5mm; background:white; padding:7mm; border:1px solid #d8dee5; max-width:210mm; margin:0 auto; }
+.worksheet { min-width:0; }
+.worksheet-head { display:flex; justify-content:space-between; align-items:flex-end; gap:4px; margin:0 0 3mm; }
+.worksheet-title { font-size:15pt; font-weight:800; white-space:nowrap; }
+.date-line { font-size:9pt; white-space:nowrap; }
+.date-blank, .time-blank { display:inline-block; width:7mm; border-bottom:1px solid #222; height:1em; vertical-align:baseline; }
+.grid { width:100%; border-collapse:collapse; table-layout:fixed; }
+.grid td { border:0.35mm solid var(--line); width:9.09%; height:11.3mm; text-align:center; vertical-align:middle; padding:0; font-size:10pt; font-weight:600; }
+.grid td.corner { background:#e8edf2; font-size:16pt; font-weight:800; }
+.grid td.header { background:#edf2f6; font-size:9pt; }
+.grid td.answer { background:#fff; }
+.grid td.invalid { color:#7c8792; font-size:8pt; background:#f3f4f6; }
+.grid td.answer-key { background:#fff; color:#111; font-size:7pt; font-weight:700; overflow-wrap:anywhere; }
+#answerPaper { display:none; }
+.legend { margin-top:2mm; font-size:7.5pt; color:#4b5563; min-height:1em; }
+@page { size:A4 portrait; margin:0; }
+@media print {
+  body { background:#fff; }
+  main { max-width:none; margin:0; padding:0; }
+  .no-print { display:none !important; }
+  .preview-panel { border:0; border-radius:0; box-shadow:none; padding:0; margin:0; }
+  #paper { border:0; padding:7mm; gap:5mm; width:210mm; height:297mm; max-width:none; margin:0; overflow:hidden; }
+  .worksheet { width:100%; }
+  .grid td { height:10.2mm; }
+  body.print-answers #paper { display:none !important; }
+  body.print-answers #answerPaper { display:grid !important; grid-template-columns:1fr; gap:5mm; padding:7mm; width:210mm; height:297mm; overflow:hidden; }
+}
+@media screen and (max-width:700px) {
+  .settings-grid { grid-template-columns:1fr; }
+  #paper { min-width:0; }
+}
+</style>
+</head>
+<body>
+<main>
+  <section class="no-print">
+    <h1>百マス計算プリントメーカー</h1>
+    <p class="lead">問題を設定して生成し、A4縦向きで印刷できます。設定・生成はこの端末内で完結します。</p>
+
+    <div class="panel">
+      <h2>問題の設定</h2>
+      <div class="settings-grid">
+        <section class="problem-settings" data-problem="0">
+          <h3>問題 1</h3>
+          <div class="fields">
+            <div class="field full"><label for="placement0">数字の配置方法</label>
+              <select id="placement0"><option value="random" selected>ランダム配置</option><option value="manual">自分で数字を指定</option></select>
+            </div>
+            <div class="field"><label for="op0">計算の種類</label>
+              <select id="op0"><option value="+">足し算 ＋</option><option value="-">引き算 −</option><option value="×">掛け算 ×</option><option value="÷">割り算 ÷</option></select>
+            </div>
+            <div class="field"><label for="vDigits0">縦の数字</label>
+              <select id="vDigits0"><option value="1">1桁（0～9）</option><option value="seq-up">1～10（順番）</option><option value="seq-down">10～1（逆順）</option><option value="2" selected>2桁</option></select>
+            </div>
+            <div class="field"><label for="vRange0">縦の2桁の範囲</label>
+              <select id="vRange0"><option value="random">ランダム（10～99）</option><option value="10">10～19</option><option value="20">20～29</option><option value="30">30～39</option><option value="40">40～49</option><option value="50">50～59</option><option value="60">60～69</option><option value="70">70～79</option><option value="80">80～89</option><option value="90">90～99</option></select>
+            </div>
+            <div class="field"><label for="vOrder0">縦の並び順</label>
+              <select id="vOrder0"><option value="random">ランダム</option><option value="asc">昇順</option><option value="desc">降順</option></select>
+            </div>
+            <div class="field"><label for="hDigits0">横の数字</label>
+              <select id="hDigits0"><option value="1" selected>1桁（0～9）</option><option value="seq-up">1～10（順番）</option><option value="seq-down">10～1（逆順）</option><option value="2">2桁</option></select>
+            </div>
+            <div class="field"><label for="hRange0">横の2桁の範囲</label>
+              <select id="hRange0"><option value="random">ランダム（10～99）</option><option value="10">10～19</option><option value="20">20～29</option><option value="30">30～39</option><option value="40">40～49</option><option value="50">50～59</option><option value="60">60～69</option><option value="70">70～79</option><option value="80">80～89</option><option value="90">90～99</option></select>
+            </div>
+            <div class="field"><label for="hOrder0">横の並び順</label>
+              <select id="hOrder0"><option value="random">ランダム</option><option value="asc">昇順</option><option value="desc">降順</option></select>
+            </div>
+            <div class="manual-editor" id="manualEditor0">
+              <div class="manual-axis">
+                <div class="manual-axis-title">縦の数字（上から順に入力）</div>
+                <div class="number-inputs" id="verticalInputs0"></div>
+              </div>
+              <div class="manual-axis">
+                <div class="manual-axis-title">横の数字（左から順に入力）</div>
+                <div class="number-inputs" id="horizontalInputs0"></div>
+              </div>
+              <p class="manual-help">各欄に0～99の数字を入力してください。10個はすべて異なる数字にします。入力した順番で配置されます。「問題を生成」を押すと反映されます。</p>
+            </div>
+          </div>
+        </section>
+        <section class="problem-settings" data-problem="1">
+          <h3>問題 2</h3>
+          <div class="fields">
+            <div class="field full"><label for="placement1">数字の配置方法</label>
+              <select id="placement1"><option value="random" selected>ランダム配置</option><option value="manual">自分で数字を指定</option></select>
+            </div>
+            <div class="field"><label for="op1">計算の種類</label>
+              <select id="op1"><option value="+">足し算 ＋</option><option value="-" selected>引き算 −</option><option value="×">掛け算 ×</option><option value="÷">割り算 ÷</option></select>
+            </div>
+            <div class="field"><label for="vDigits1">縦の数字</label>
+              <select id="vDigits1"><option value="1" selected>1桁（0～9）</option><option value="seq-up">1～10（順番）</option><option value="seq-down">10～1（逆順）</option><option value="2">2桁</option></select>
+            </div>
+            <div class="field"><label for="vRange1">縦の2桁の範囲</label>
+              <select id="vRange1"><option value="random" selected>ランダム（10～99）</option><option value="10">10～19</option><option value="20">20～29</option><option value="30">30～39</option><option value="40">40～49</option><option value="50">50～59</option><option value="60">60～69</option><option value="70">70～79</option><option value="80">80～89</option><option value="90">90～99</option></select>
+            </div>
+            <div class="field"><label for="vOrder1">縦の並び順</label>
+              <select id="vOrder1"><option value="random">ランダム</option><option value="asc">昇順</option><option value="desc">降順</option></select>
+            </div>
+            <div class="field"><label for="hDigits1">横の数字</label>
+              <select id="hDigits1"><option value="1">1桁（0～9）</option><option value="seq-up">1～10（順番）</option><option value="seq-down">10～1（逆順）</option><option value="2" selected>2桁</option></select>
+            </div>
+            <div class="field"><label for="hRange1">横の2桁の範囲</label>
+              <select id="hRange1"><option value="random" selected>ランダム（10～99）</option><option value="10">10～19</option><option value="20">20～29</option><option value="30">30～39</option><option value="40">40～49</option><option value="50">50～59</option><option value="60">60～69</option><option value="70">70～79</option><option value="80">80～89</option><option value="90">90～99</option></select>
+            </div>
+            <div class="field"><label for="hOrder1">横の並び順</label>
+              <select id="hOrder1"><option value="random">ランダム</option><option value="asc">昇順</option><option value="desc">降順</option></select>
+            </div>
+            <div class="manual-editor" id="manualEditor1">
+              <div class="manual-axis">
+                <div class="manual-axis-title">縦の数字（上から順に入力）</div>
+                <div class="number-inputs" id="verticalInputs1"></div>
+              </div>
+              <div class="manual-axis">
+                <div class="manual-axis-title">横の数字（左から順に入力）</div>
+                <div class="number-inputs" id="horizontalInputs1"></div>
+              </div>
+              <p class="manual-help">各欄に0～99の数字を入力してください。10個はすべて異なる数字にします。入力した順番で配置されます。「問題を生成」を押すと反映されます。</p>
+            </div>
+          </div>
+        </section>
+      </div>
+      <div class="actions">
+        <button class="primary" id="generate">問題を生成</button>
+        <button class="secondary" id="print">問題を印刷</button>
+        <button class="secondary" id="printAnswers">解答を印刷</button>
+      </div>
+      <div class="status" id="status" role="status" aria-live="polite"></div>
+      <p class="note">
+        ・縦10個の数字同士、横10個の数字同士は重複しません。縦と横で同じ数字になるのは問題ありません。<br>
+        ・引き算は「大きい数－小さい数」で計算し、答えは必ず0以上になります。<br>
+        ・割り算は「縦の数字÷横の数字」です。割り切れない場合は余りも書きます。割る数が0のマスは「対象外」と表示します。<br>
+        ・1～10（順番）または10～1（逆順）を選ぶと、その順番で固定配置します。1桁は0～9を使い、2桁は選択範囲から異なる10個を選びます。手動配置では0～99の範囲で入力した10個をその順番で使います。
+      </p>
+    </div>
+  </section>
+
+  <section class="panel preview-panel">
+    <h2 class="no-print">印刷プレビュー</h2>
+    <div class="preview-wrap">
+      <div id="paper" aria-label="百マス計算プリント">
+        <article class="worksheet" id="sheet0"></article>
+        <article class="worksheet" id="sheet1"></article>
+      </div>
+      <div id="answerPaper" aria-label="百マス計算の解答"></div>
+    </div>
+    <p class="note no-print">印刷設定は「A4」「縦向き」「倍率100%」を推奨します。印刷画面で余白やヘッダー・フッターをオフにしてください。</p>
+  </section>
+</main>
+<script>
+"use strict";
+const generatedProblems = [null, null];
+function shuffle(items) {
+  const a = [...items];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+function getNumbers(digits, range, order) {
+  if (digits === "seq-up") return Array.from({length:10}, (_,i)=>i+1);
+  if (digits === "seq-down") return Array.from({length:10}, (_,i)=>10-i);
+  let pool;
+  if (digits === "1") pool = Array.from({length:10}, (_,i)=>i);
+  else if (range === "random") pool = Array.from({length:90}, (_,i)=>i+10);
+  else {
+    const first = Number(range);
+    pool = Array.from({length:10}, (_,i)=>first+i);
+  }
+  const result = shuffle(pool).slice(0,10);
+  if (order === "asc") result.sort((a,b)=>a-b);
+  if (order === "desc") result.sort((a,b)=>b-a);
+  return result;
+}
+function readSettings(i) {
+  return {
+    placement: document.getElementById("placement"+i).value,
+    op: document.getElementById("op"+i).value,
+    vDigits: document.getElementById("vDigits"+i).value,
+    vRange: document.getElementById("vRange"+i).value,
+    vOrder: document.getElementById("vOrder"+i).value,
+    hDigits: document.getElementById("hDigits"+i).value,
+    hRange: document.getElementById("hRange"+i).value,
+    hOrder: document.getElementById("hOrder"+i).value
+  };
+}
+function createManualInputs(i, axis) {
+  const host = document.getElementById((axis === "v" ? "verticalInputs" : "horizontalInputs") + i);
+  host.replaceChildren();
+  for (let n = 0; n < 10; n++) {
+    const input = document.createElement("input");
+    const entry = document.createElement("div");
+    entry.className = "number-entry";
+    const label = document.createElement("label");
+    label.htmlFor = `${axis}Manual${i}_${n}`;
+    label.textContent = String(n+1);
+    input.type = "text";
+    input.inputMode = "numeric";
+    input.autocomplete = "off";
+    input.maxLength = 2;
+    input.id = `${axis}Manual${i}_${n}`;
+    input.setAttribute("aria-label", `${axis === "v" ? "縦" : "横"}の数字 ${n+1}番目`);
+    input.placeholder = "0～99";
+    entry.append(label, input);
+    host.append(entry);
+  }
+}
+function setManualValues(i, axis, values) {
+  values.forEach((value, n) => {
+    const input = document.getElementById(`${axis}Manual${i}_${n}`);
+    if (input) input.value = String(value);
+  });
+}
+function readManualNumbers(i, axis) {
+  const inputs = Array.from({length:10}, (_,n) => document.getElementById(`${axis}Manual${i}_${n}`));
+  inputs.forEach(input => input.classList.remove("invalid-input"));
+  const values = inputs.map(input => input.value.trim() === "" ? NaN : Number(input.value.trim()));
+  const label = axis === "v" ? "縦" : "横";
+  const blankIndex = values.findIndex(v => !Number.isInteger(v));
+  if (blankIndex !== -1) {
+    inputs[blankIndex].classList.add("invalid-input");
+    inputs[blankIndex].focus();
+    throw new Error(`${label}の${blankIndex+1}番目が未入力、または整数ではありません。10個すべて入力してください。`);
+  }
+  const outIndex = values.findIndex(v => v < 0 || v > 99);
+  if (outIndex !== -1) {
+    inputs[outIndex].classList.add("invalid-input");
+    inputs[outIndex].focus();
+    throw new Error(`${label}の${outIndex+1}番目は0～99で入力してください。`);
+  }
+  const duplicate = values.findIndex((v,n) => values.indexOf(v) !== n);
+  if (duplicate !== -1) {
+    inputs[duplicate].classList.add("invalid-input");
+    inputs[duplicate].focus();
+    throw new Error(`${label}の${duplicate+1}番目の数字が重複しています。10個すべて異なる数字にしてください。`);
+  }
+  return values;
+}
+function updatePlacementUI(i) {
+  const manual = document.getElementById("placement"+i).value === "manual";
+  document.getElementById("manualEditor"+i).classList.toggle("active", manual);
+  for (const id of ["vDigits","vRange","vOrder","hDigits","hRange","hOrder"]) {
+    const el = document.getElementById(id+i);
+    el.disabled = manual;
+    el.style.opacity = manual ? ".55" : "1";
+  }
+}
+function cell(tag, cls, text) {
+  const el = document.createElement(tag);
+  if (cls) el.className = cls;
+  if (text !== undefined) el.textContent = text;
+  return el;
+}
+function answerFor(op, v, h) {
+  if (op === "+") return String(v+h);
+  if (op === "-") return String(Math.abs(v-h));
+  if (op === "×") return String(v*h);
+  if (op === "÷") {
+    if (h === 0) return null;
+    const quotient = Math.floor(v/h);
+    const remainder = v%h;
+    return remainder === 0 ? String(quotient) : `${quotient}あまり${remainder}`;
+  }
+  return "";
+}
+function makeWorksheet(i, showAnswers) {
+  const p = generatedProblems[i];
+  const sheet = cell("article", "worksheet");
+  const head = cell("div", "worksheet-head");
+  head.append(cell("div", "worksheet-title", (showAnswers ? "解答 " : "百マス計算 ")+(i+1)));
+  const date = cell("div", "date-line");
+  date.append("日付：", cell("span","date-blank"), "月", cell("span","date-blank"), "日　タイム：", cell("span","time-blank"), "分", cell("span","time-blank"), "秒");
+  head.append(date);
+  sheet.append(head);
+  const table = cell("table", "grid");
+  const tbody = cell("tbody", "");
+  const top = cell("tr", "");
+  top.append(cell("td", "corner", p.op));
+  p.horizontal.forEach(n=>top.append(cell("td","header",String(n))));
+  tbody.append(top);
+  p.vertical.forEach(v=>{
+    const tr = cell("tr", "");
+    tr.append(cell("td","header",String(v)));
+    p.horizontal.forEach(h=>{
+      const answer = answerFor(p.op,v,h);
+      const cls = answer === null ? "invalid" : (showAnswers ? "answer-key" : "answer");
+      const text = answer === null ? "不可" : (showAnswers ? answer : "");
+      tr.append(cell("td",cls,text));
+    });
+    tbody.append(tr);
+  });
+  table.append(tbody);
+  sheet.append(table);
+  const legend = cell("div","legend","");
+  if (p.op === "÷") legend.textContent = "縦の数字 ÷ 横の数字　※割る数が0のマスは計算できません。余りも答えましょう。";
+  else if (p.op === "-") legend.textContent = "縦・横の数字のうち、大きい数 − 小さい数";
+  else if (p.op === "+") legend.textContent = "縦の数字 ＋ 横の数字";
+  else legend.textContent = "縦の数字 × 横の数字";
+  sheet.append(legend);
+  return sheet;
+}
+function renderProblem(i) {
+  const s = readSettings(i);
+  let vertical, horizontal;
+  if (s.placement === "manual") {
+    vertical = readManualNumbers(i, "v");
+    horizontal = readManualNumbers(i, "h");
+  } else {
+    vertical = getNumbers(s.vDigits,s.vRange,s.vOrder);
+    horizontal = getNumbers(s.hDigits,s.hRange,s.hOrder);
+    setManualValues(i, "v", vertical);
+    setManualValues(i, "h", horizontal);
+  }
+  generatedProblems[i] = { op:s.op, vertical, horizontal };
+  document.getElementById("sheet"+i).replaceWith(makeWorksheet(i,false));
+  document.querySelectorAll("#paper > .worksheet")[i].id = "sheet"+i;
+}
+function generate() {
+  document.body.classList.remove("print-answers");
+  try {
+    renderProblem(0);
+    renderProblem(1);
+    document.getElementById("answerPaper").replaceChildren();
+    document.getElementById("status").textContent = "新しい問題を作成しました。";
+  } catch (error) {
+    document.getElementById("status").textContent = error.message;
+  }
+}
+function printAnswers() {
+  const answerPaper = document.getElementById("answerPaper");
+  answerPaper.replaceChildren(makeWorksheet(0,true),makeWorksheet(1,true));
+  document.body.classList.add("print-answers");
+  window.print();
+}
+document.getElementById("generate").addEventListener("click",generate);
+document.getElementById("print").addEventListener("click",()=>{
+  document.body.classList.remove("print-answers");
+  window.print();
+});
+document.getElementById("printAnswers").addEventListener("click",printAnswers);
+window.addEventListener("afterprint",()=>document.body.classList.remove("print-answers"));
+for (let i=0;i<2;i++) {
+  createManualInputs(i, "v");
+  createManualInputs(i, "h");
+  document.getElementById("placement"+i).addEventListener("change", () => updatePlacementUI(i));
+  updatePlacementUI(i);
+  for (const axis of ["v","h"]) {
+    const digits=document.getElementById(axis+"Digits"+i);
+    const range=document.getElementById(axis+"Range"+i);
+    const update=()=>{
+      const fixedSequence = digits.value === "seq-up" || digits.value === "seq-down";
+      range.disabled=digits.value==="1" || fixedSequence;
+      range.style.opacity=range.disabled?".55":"1";
+      const order=document.getElementById(axis+"Order"+i);
+      order.disabled=fixedSequence;
+      order.style.opacity=fixedSequence?".55":"1";
+    };
+    digits.addEventListener("change",update);
+    update();
+  }
+}
+generate();
+</script>
+</body>
+</html>
